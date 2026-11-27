@@ -26,7 +26,8 @@ let dialogTab = 'tracks';
 function loadState() {
   const fallback = {
     owned: { tracks: [], cars: [] },
-    filters: { cats: [], lics: [], q: '', carOwnedOnly: false, hidePast: false },
+    favorites: [],
+    filters: { cats: [], lics: [], q: '', carOwnedOnly: false, hidePast: false, favOnly: false },
     dialog: { sort: 'value', hideFree: true },
   };
   try {
@@ -34,6 +35,7 @@ function loadState() {
     if (!saved) return withSets(fallback);
     return withSets({
       owned: { ...fallback.owned, ...saved.owned },
+      favorites: Array.isArray(saved.favorites) ? saved.favorites : [],
       filters: { ...fallback.filters, ...saved.filters },
       dialog: { ...fallback.dialog, ...saved.dialog },
     });
@@ -45,12 +47,14 @@ function loadState() {
 function withSets(s) {
   s.owned.tracks = new Set(s.owned.tracks);
   s.owned.cars = new Set(s.owned.cars);
+  s.favorites = new Set(s.favorites);
   return s;
 }
 
 function saveState() {
   localStorage.setItem(STORE_KEY, JSON.stringify({
     owned: { tracks: [...state.owned.tracks], cars: [...state.owned.cars] },
+    favorites: [...state.favorites],
     filters: state.filters,
     dialog: state.dialog,
   }));
@@ -156,8 +160,10 @@ function visibleSeries() {
     .filter((s) => f.cats.length === 0 || f.cats.includes(s.category))
     .filter((s) => f.lics.length === 0 || f.lics.includes(s.license))
     .filter((s) => !f.carOwnedOnly || seriesHasCar(s))
+    .filter((s) => !f.favOnly || isFav(s))
     .filter((s) => matchesQuery(s, q))
     .sort((a, b) =>
+      Number(isFav(b)) - Number(isFav(a)) ||
       catIndex(a.category) - catIndex(b.category) ||
       LICENSES.indexOf(a.license) - LICENSES.indexOf(b.license) ||
       a.name.localeCompare(b.name));
@@ -168,6 +174,10 @@ const catIndex = (id) => {
   return i === -1 ? CATEGORIES.length : i;
 };
 const catLabel = (id) => CATEGORIES.find((c) => c.id === id)?.label || id;
+const isFav = (s) => state.favorites.has(s.id);
+// Favourites get their own group at the top of the grid.
+const groupOf = (s) => (isFav(s) ? 'fav' : s.category);
+const groupLabel = (g) => (g === 'fav' ? '★ Favourites' : catLabel(g));
 
 // ---------------------------------------------------------------- rendering helpers
 
@@ -216,12 +226,13 @@ function renderGrid() {
   grid.append(el('thead', {}, headRow));
 
   const body = el('tbody');
-  let lastCat = null;
+  let lastGroup = null;
   for (const s of series) {
-    if (s.category !== lastCat) {
-      lastCat = s.category;
-      body.append(el('tr', { class: 'group-row' },
-        el('th', { colSpan: weeks + 1, scope: 'rowgroup' }, el('span', {}, catLabel(s.category)))));
+    const group = groupOf(s);
+    if (group !== lastGroup) {
+      lastGroup = group;
+      body.append(el('tr', { class: `group-row${group === 'fav' ? ' fav-group' : ''}` },
+        el('th', { colSpan: weeks + 1, scope: 'rowgroup' }, el('span', {}, groupLabel(group)))));
     }
     body.append(seriesRow(s, weeks, cur, q, pastClass));
   }
@@ -235,8 +246,18 @@ function seriesRow(s, weeks, cur, q, pastClass) {
   const total = activeWeeks(s);
   const carNames = s.cars.map((c) => `${carOwned(c) ? '✓' : '·'} ${data.cars[c]?.name || c}`).join('\n');
 
+  const fav = isFav(s);
   const head = el('th', { class: 'series-cell', scope: 'row', title: `Cars:\n${carNames}` },
-    el('div', { class: 'series-name' }, s.name),
+    el('div', { class: 'series-title' },
+      el('button', {
+        type: 'button',
+        class: 'star',
+        'data-series': s.id,
+        'aria-pressed': String(fav),
+        'aria-label': fav ? `Remove ${s.name} from favourites` : `Add ${s.name} to favourites`,
+        title: fav ? 'Remove from favourites' : 'Add to favourites',
+      }, fav ? '★' : '☆'),
+      el('span', { class: 'series-name' }, s.name)),
     el('div', { class: 'series-meta' },
       el('span', { class: 'lic-badge', style: `--lic-color:${LIC_COLORS[s.license] || 'var(--muted)'}` }, s.license),
       // The PDF only says "Fixed" in some series names, so an unmarked series isn't necessarily open setup.
@@ -307,6 +328,7 @@ function renderFilters() {
   }));
   $('#filter-search').value = state.filters.q;
   $('#filter-car-owned').checked = state.filters.carOwnedOnly;
+  $('#filter-fav-only').checked = state.filters.favOnly;
   $('#filter-hide-past').checked = state.filters.hidePast;
 }
 
@@ -385,6 +407,7 @@ function exportOwned() {
   const blob = new Blob([JSON.stringify({
     tracks: [...state.owned.tracks].sort(),
     cars: [...state.owned.cars].sort(),
+    favorites: [...state.favorites].sort(),
   }, null, 2)], { type: 'application/json' });
   const a = el('a', { href: URL.createObjectURL(blob), download: 'iracing-owned-content.json' });
   a.click();
@@ -397,6 +420,8 @@ async function importOwned(file) {
     if (!Array.isArray(parsed.tracks) || !Array.isArray(parsed.cars)) throw new Error('missing tracks/cars arrays');
     state.owned.tracks = new Set(parsed.tracks.map(String));
     state.owned.cars = new Set(parsed.cars.map(String));
+    // Favourites are optional in the file; an owned-content-only file keeps the current ones.
+    if (Array.isArray(parsed.favorites)) state.favorites = new Set(parsed.favorites.map(String));
     saveState();
     renderGrid();
     renderContentList();
@@ -423,9 +448,24 @@ function wireEvents() {
     saveState();
     renderGrid();
   });
+  $('#filter-fav-only').addEventListener('change', (e) => {
+    state.filters.favOnly = e.target.checked;
+    saveState();
+    renderGrid();
+  });
 
-  // Click a track cell to toggle ownership of that track.
   $('#grid').addEventListener('click', (e) => {
+    // Star a series to pin it to the favourites group.
+    const star = e.target.closest('button.star');
+    if (star) {
+      const id = star.dataset.series;
+      if (state.favorites.has(id)) state.favorites.delete(id); else state.favorites.add(id);
+      saveState();
+      renderGrid();
+      return;
+    }
+
+    // Click a track cell to toggle ownership of that track.
     const cell = e.target.closest('td[data-track]');
     if (!cell) return;
     const id = cell.dataset.track;

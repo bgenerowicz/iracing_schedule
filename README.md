@@ -5,10 +5,21 @@ The full 12-week iRacing schedule in one table, with series as rows and weeks as
 - **Owned / free / not owned** colouring per track, and dimmed rows for series where you own none of the cars.
 - **"9/12" per series**: the number of weeks you can actually race.
 - **Click a track cell** to mark that track as owned. **Hover** to outline every other week at that track.
-- **My content** dialog: tick your cars and tracks, sort by **best value to buy** (how many race-weeks a purchase would unlock), export/import your list.
-- Filters for type, licence, search (series, track or car), "only series with a car I own" and "hide past weeks".
+- **☆ Star a series** to pin it to a Favourites group at the top of the grid.
+- **My content** dialog: tick your cars and tracks, sort by **best value to buy** (how many race-weeks a purchase would unlock), export/import your list (favourites included).
+- Filters for type, licence, search (series, track or car), "favourites only", "only series with a car I own" and "hide past weeks".
 
 Your owned content is stored in your browser (`localStorage`) only. There is no backend and no login.
+
+### Filling in your content from your iRacing install
+
+Instead of ticking everything by hand, you can generate an import file from your iRacing install. The updater only downloads content you own, so the installed car and track folders tell the script what you have:
+
+```powershell
+python tools/scan_iracing_install.py
+```
+
+This writes `my-content.json` (gitignored). Load it with **My content → Import**. Use `--install` if iRacing isn't in `C:\Program Files (x86)\iRacing`. The script lists any installed folders it doesn't recognise, so its folder map can be extended.
 
 `data/schedule.json` currently holds the **2026 Season 4** schedule, generated from iRacing's official schedule PDF.
 
