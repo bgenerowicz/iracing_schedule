@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>iRacing Season Grid</title>
+  <meta name="description" content="The full 12-week iRacing schedule in one grid, coloured by the cars and tracks you own.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="title">
+      <h1>iRacing Season Grid</h1>
+      <p id="season-label" class="season-label">Loading schedule…</p>
+    </div>
+    <div class="top-actions">
+      <button type="button" id="open-content" class="btn primary">My content</button>
+    </div>
+  </header>
+
+  <p id="sample-banner" class="banner" hidden>
+    Sample data: this is <strong>not</strong> the real iRacing schedule. Replace <code>data/schedule.json</code> with the real season.
+  </p>
+
+  <section class="controls" aria-label="Filters">
+    <div class="filter-group">
+      <span class="filter-label">Type</span>
+      <div id="filter-category" class="chips"></div>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Licence</span>
+      <div id="filter-license" class="chips"></div>
+    </div>
+    <div class="filter-group grow">
+      <label class="filter-label" for="filter-search">Search</label>
+      <input id="filter-search" type="search" placeholder="Series, track or car…" autocomplete="off">
+    </div>
+    <div class="filter-group">
+      <label class="check"><input id="filter-car-owned" type="checkbox"> Only series with a car I own</label>
+      <label class="check"><input id="filter-hide-past" type="checkbox"> Hide past weeks</label>
+    </div>
+  </section>
+
+  <div class="statusbar">
+    <p id="summary" class="summary"></p>
+    <ul class="legend" aria-label="Legend">
+      <li><span class="swatch owned"></span>Owned</li>
+      <li><span class="swatch free"></span>Free</li>
+      <li><span class="swatch missing"></span>Not owned</li>
+      <li><span class="swatch nocar"></span>No car owned for series</li>
+    </ul>
+  </div>
+
+  <main class="grid-wrap" id="grid-wrap">
+    <table id="grid" class="grid"></table>
+    <p id="empty" class="empty" hidden>No series match these filters.</p>
+  </main>
+
+  <p class="hint">Tip: click a track cell to mark that track as owned (click again to undo). Hover a cell to see where else that track is used.</p>
+
+  <footer class="footer">
+    Fan-made tool, not affiliated with or endorsed by iRacing.com Motorsport Simulations. Your owned content is stored only in this browser.
+  </footer>
+
+  <dialog id="content-dialog" class="dialog" aria-labelledby="content-title">
+    <form method="dialog" class="dialog-head">
+      <h2 id="content-title">My content</h2>
+      <button class="btn icon" value="close" aria-label="Close">✕</button>
+    </form>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" class="tab" data-tab="tracks" aria-selected="true">Tracks</button>
+      <button type="button" role="tab" class="tab" data-tab="cars" aria-selected="false">Cars</button>
+    </div>
+    <div class="dialog-tools">
+      <input id="content-search" type="search" placeholder="Filter…" autocomplete="off">
+      <select id="content-sort" aria-label="Sort">
+        <option value="value">Best value to buy</option>
+        <option value="usage">Most used this season</option>
+        <option value="name">A–Z</option>
+      </select>
+      <label class="check"><input id="content-hide-free" type="checkbox" checked> Hide free</label>
+    </div>
+    <p class="dialog-note" id="content-note"></p>
+    <ul id="content-list" class="content-list"></ul>
+    <div class="dialog-foot">
+      <button type="button" id="export-owned" class="btn">Export</button>
+      <label class="btn">Import<input id="import-owned" type="file" accept="application/json,.json" hidden></label>
+      <button type="button" id="clear-owned" class="btn danger">Clear all</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

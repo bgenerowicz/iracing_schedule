@@ -1,0 +1,4 @@
+# iRacing's schedule PDF is their document; keep it local and publish only the derived JSON.
+data/source/
+__pycache__/
+.claude/
